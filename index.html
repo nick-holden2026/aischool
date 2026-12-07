@@ -67,7 +67,7 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),shuf=a=>a.map(x=>[Math.rand
 const TT="speechSynthesis" in window;let vs=[];
 function lv(){if(TT){vs=speechSynthesis.getVoices();vinfo()}}
 if(TT){lv();speechSynthesis.addEventListener("voiceschanged",lv);setTimeout(lv,600);setTimeout(lv,1800)}
-const pk=l=>{const p=l.split("-")[0];return vs.find(v=>v.lang.replace("_","-")===l)||vs.find(v=>v.lang.toLowerCase().startsWith(p))};
+function pk(l){const p=l.split("-")[0];return vs.find(v=>v.lang.replace("_","-")===l)||vs.find(v=>v.lang.toLowerCase().startsWith(p))}
 function say(t){if(S.mute)return toast("Voice is OFF (tap 🔇 to turn on)");if(!TT)return toast("This browser has no speech");const v=pk("en-IN");speechSynthesis.cancel();
  setTimeout(()=>{try{speechSynthesis.resume()}catch(e){}(t.match(/[^.!?]+[.!?]?/g)||[t]).forEach(s=>{const u=new SpeechSynthesisUtterance(s.trim());u.lang="en-IN";if(v)u.voice=v;u.rate=S.rate;speechSynthesis.speak(u)})},90)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&TT)try{speechSynthesis.resume()}catch(e){}});
