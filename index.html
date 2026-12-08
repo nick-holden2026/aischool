@@ -26,6 +26,9 @@ main{max-width:900px;margin:0 auto;padding:8px 12px 30px}
 .chat{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .m{padding:8px 10px;border-radius:12px;max-width:90%;white-space:pre-wrap}.m.u{align-self:flex-end;background:var(--acc);color:#fff}.m.n{align-self:flex-start;background:var(--acc2)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;max-width:90%;display:none;z-index:9}
+
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -45,7 +48,7 @@ main{max-width:900px;margin:0 auto;padding:8px 12px 30px}
 
 <section id="t_lab" hidden><div class="card"><b>🧩 Code Lab: Robot Maze</b><p id="cm" style="color:var(--mut)"></p><div id="cg" style="display:flex;flex-wrap:wrap;width:100%;max-width:300px"></div><p id="cp" style="font-weight:700;margin:8px 0"></p><div class="row" id="cbt"><button class="ghost" data-k="U">⬆</button><button class="ghost" data-k="D">⬇</button><button class="ghost" data-k="L">⬅</button><button class="ghost" data-k="R">➡</button><button class="ghost" data-k="X">×3 repeat</button><button class="ghost" data-k="C">Clear</button></div><div class="row" style="margin-top:8px"><button id="crun">▶ Run</button><button class="ghost" id="cnew">New level</button></div></div></section>
 
-<section id="t_game" hidden><div class="card"><b>🎮 Game Lab</b><p style="color:var(--mut)">A game loop is input, update, draw. Move your finger or mouse to catch stars, then change gravity and spawn speed to watch the loop react. Catch 10 for +20 XP.</p><canvas id="gc" width="320" height="360" style="width:100%;max-width:320px;border:1px solid var(--bd);border-radius:10px;touch-action:none;background:var(--card)"></canvas><div class="row" style="margin-top:8px"><label>Gravity <input type="range" id="gg" min="1" max="10" value="3"></label><label>Spawn speed <input type="range" id="gs2" min="1" max="6" value="2"></label><button id="gb">▶ Play</button></div></div></section>
+<section id="t_game" hidden><div class="card"><b>🎮 Game Lab</b><p style="color:var(--mut)">A game loop is input, update, draw. Move your finger or mouse to catch stars, then change gravity and spawn speed to watch the loop react. Catch 10 for +20 XP.</p><canvas id="gc" role="img" tabindex="0" aria-label="Star-catching game. Drag, or use the left and right arrow keys, to move the catcher." width="320" height="360" style="width:100%;max-width:320px;border:1px solid var(--bd);border-radius:10px;touch-action:none;background:var(--card)"></canvas><div class="row" style="margin-top:8px"><label>Gravity <input type="range" id="gg" min="1" max="10" value="3"></label><label>Spawn speed <input type="range" id="gs2" min="1" max="6" value="2"></label><button id="gb">▶ Play</button></div></div></section>
 
 <section id="t_fp" hidden><div class="card"><b>🚀 Future Paths</b><p style="color:var(--mut)">Side quests for fields beyond the main path. Each ends with the real course for a grown-up next step.</p><div id="fpl"></div></div><div class="card"><b>📚 Full course catalog</b><p style="color:var(--mut)">Tick each one as you complete it (+10 XP).</p><div id="cat"></div></div></section>
 
@@ -53,25 +56,49 @@ main{max-width:900px;margin:0 auto;padding:8px 12px 30px}
 <div class="row" style="margin:8px 0"><input id="sn" placeholder="Your name" aria-label="Name"><select id="sp" aria-label="Companion"><option value="Bruno">🐶 Bruno</option><option value="Misty">🐱 Misty</option></select></div>
 <label>Speed <input type="range" id="sr" min="0.6" max="1.2" step="0.05"></label>
 <p id="vi" style="color:var(--mut)"></p>
-<div class="row"><button class="ghost" id="tv">🔊 Test voice</button><button id="ss">Save</button><button class="ghost" id="rs">Reset all</button></div></div></section>
+<div id="vpick"></div><div class="row"><button class="ghost" id="tv">🔊 Test voice</button><button id="ss">Save</button><button class="ghost" id="rs">Reset all</button></div></div></section>
 </main>
 <div id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
 const K="bolt-v2";let S={name:"",pet:"Bruno",done:{},xp:0,mute:false,rate:.9,solved:0,streak:0,fp:{},chat:[],theme:""};
+const DEF=JSON.parse(JSON.stringify(S));
 try{const r=localStorage.getItem(K);if(r)S={...S,...JSON.parse(r)}}catch(e){}
+function migrate(o){for(const k in DEF){const t=typeof DEF[k],a=Array.isArray(DEF[k]);if(o[k]===undefined||o[k]===null||typeof o[k]!==t||Array.isArray(o[k])!==a)o[k]=JSON.parse(JSON.stringify(DEF[k]))}o.v=2;return o}
+S=migrate(S);
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3500)}
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 // ---- Voice ----
 const TT="speechSynthesis" in window;let vs=[];
-function lv(){if(TT){vs=speechSynthesis.getVoices();vinfo()}}
+const VPREF=/natural|neural|online|enhanced|premium|google|siri|wavenet/i,VBAD=/compact|espeak/i;
+const VLANGS=[["en-IN","Indian English voice"]];
+function lv(){if(TT){vs=speechSynthesis.getVoices();vinfo();fillVoices()}}
 if(TT){lv();speechSynthesis.addEventListener("voiceschanged",lv);setTimeout(lv,600);setTimeout(lv,1800)}
-function pk(l){const p=l.split("-")[0];return vs.find(v=>v.lang.replace("_","-")===l)||vs.find(v=>v.lang.toLowerCase().startsWith(p))}
+function vnorm(l){return l.replace("_","-").toLowerCase()}
+function vcands(l){const n=vnorm(l),p=n.split("-")[0];let c=vs.filter(v=>vnorm(v.lang)===n);
+ if(!c.length&&p==="en"){c=vs.filter(v=>vnorm(v.lang)==="en-gb");if(!c.length)c=vs.filter(v=>vnorm(v.lang).startsWith("en"))}
+ else if(!c.length)c=vs.filter(v=>vnorm(v.lang).startsWith(p));
+ const sc=v=>(VPREF.test(v.name)&&!VBAD.test(v.name)?1:0);return c.slice().sort((a,b)=>sc(b)-sc(a))}
+function vhas(l){const n=vnorm(l);return vs.some(v=>vnorm(v.lang)===n)}
+let _vw=0;
+function pk(l){const sv=S.voices&&S.voices[l];if(sv){const f=vs.find(v=>v.name===sv);if(f)return f}
+ if(l==="en-IN"&&vs.length&&!vhas("en-IN")&&!_vw){_vw=1;toast("No Indian English voice found, using the closest English one. Install English (India) in your phone’s Settings → Text-to-speech for the Indian accent.")}
+ return vcands(l)[0]}
+function vinfo(){const e=document.getElementById("vi");if(!e)return;if(!TT){e.textContent="This browser has no speech support. Text still works.";return}
+ e.textContent="Voices on this device: "+VLANGS.map(([l,n])=>n.replace(" voice","")+" "+(vhas(l)?"✅":(l==="en-IN"?"⚠️ using closest English":"❌ not installed"))).join(" · ")+". Pick the most natural one below, or install more in Settings → Text-to-speech."}
+function fillVoices(){const b=document.getElementById("vpick");if(!b||!TT)return;b.innerHTML="";
+ VLANGS.forEach(([l,lab])=>{const w=document.createElement("label");w.style.cssText="display:block;margin:6px 0;font-size:14px";w.textContent=lab;const s=document.createElement("select");s.style.cssText="width:100%;margin-top:2px";
+  const o0=document.createElement("option");o0.value="";o0.textContent="Auto (best natural voice available)";s.appendChild(o0);
+  vcands(l).forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";s.appendChild(o)});
+  s.value=(S.voices&&S.voices[l])||"";if(s.value!==((S.voices&&S.voices[l])||""))s.value="";
+  s.onchange=()=>{S.voices=S.voices||{};if(s.value)S.voices[l]=s.value;else delete S.voices[l];save();vsample(l)};
+  w.appendChild(s);b.appendChild(w)})}
+const VSAMP={"en-IN":"Hello! This is your Indian English voice.","hi-IN":"नमस्ते! मैं आपकी हिन्दी आवाज़ हूँ।","gu-IN":"નમસ્તે! હું તમારો ગુજરાતી અવાજ છું."};
+function vsample(l){const t=VSAMP[l];say(t)}
 function say(t){if(S.mute)return toast("Voice is OFF (tap 🔇 to turn on)");if(!TT)return toast("This browser has no speech");const v=pk("en-IN");speechSynthesis.cancel();
  setTimeout(()=>{try{speechSynthesis.resume()}catch(e){}(t.match(/[^.!?]+[.!?]?/g)||[t]).forEach(s=>{const u=new SpeechSynthesisUtterance(s.trim());u.lang="en-IN";if(v)u.voice=v;u.rate=S.rate;speechSynthesis.speak(u)})},90)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&TT)try{speechSynthesis.resume()}catch(e){}});
-function vinfo(){const e=$("vi");if(e)e.textContent="English voice on this device: "+(pk("en-IN")?"✅ found":"❌ none, install one in your phone’s text-to-speech settings")}
 // ---- Chapters: era|ch|title|lesson|question|right|wrong1|wrong2 ----
 const EN=["Explorer","Coder","Data & AI Math","AI Builder","LLM Engineer","Game Dev","Systems & Security","Chief AI Architect"];
 const CH=`1|3|What Is a Computer?|A computer follows instructions: it takes input, processes it, and gives output.|Which is an INPUT device?|Keyboard|Speaker|Screen
@@ -163,7 +190,7 @@ function fpl(){const b=$("fpl");b.innerHTML="";FP.forEach(f=>{const d=document.c
  const k=document.createElement("button");k.textContent=S.fp[f.id]?"✔ Done":"Done +10 XP";k.disabled=!!S.fp[f.id];k.onclick=()=>{S.fp[f.id]=1;S.xp+=10;save();hdr();fpl()};d.append(s,k);b.appendChild(d)})}
 // ---- Tabs & settings ----
 const TABS=[["path","🗺️ Path"],["ask","💬 Ask"],["gym","🏟️ Gym"],["fp","🚀 Future"],["set","⚙️ Settings"]];
-function tab(id){TABS.forEach(([k])=>$("t_"+k).hidden=k!==id);[...$("tabs").children].forEach((b,i)=>b.classList.toggle("on",TABS[i][0]===id))}
+function tab(id){TABS.forEach(([k])=>{const s=$("t_"+k);s.hidden=k!==id;s.setAttribute("role","tabpanel");s.setAttribute("aria-labelledby","tab_"+k)});$("tabs").setAttribute("role","tablist");$("tabs").setAttribute("aria-label","Sections");[...$("tabs").children].forEach((b,i)=>{const on=TABS[i][0]===id;b.classList.toggle("on",on);b.setAttribute("role","tab");b.id="tab_"+TABS[i][0];b.setAttribute("aria-selected",on?"true":"false");b.setAttribute("aria-controls","t_"+TABS[i][0]);b.tabIndex=on?0:-1});if(typeof tabHook==="function")tabHook(id)}
 TABS.splice(3,0,["game","🎮 Game"]);
 TABS.splice(4,0,["lab","🧩 Code Lab"]);
 TABS.forEach(([k,n])=>{const b=document.createElement("button");b.className="ghost";b.textContent=n;b.onclick=()=>tab(k);$("tabs").appendChild(b)});
@@ -316,7 +343,7 @@ function chapter(c){const v=$("chv");v.hidden=false;v.innerHTML="";const qs=[{q:
   if(pass){if(!S.done[c.n]){S.done[c.n]=1;S.xp+=20;if(CH.filter(x=>x.e===c.e).every(x=>S.done[x.n]))toast("🎉 Era "+c.e+" complete: "+EN[c.e-1])}}else{const b=document.createElement("button");b.textContent="Retry exam";b.onclick=()=>chapter(c);st.appendChild(b)}save();hdr();renderPath();return}
   const q=qs[i],b=document.createElement("b");b.textContent=`📝 Exam ${i+1}/${qs.length}: ${q.q}`;const bx=document.createElement("div");st.append(b,bx);opts(bx,q.o,g=>{if(g)ok++;setTimeout(()=>{i++;show()},900)})})();v.scrollIntoView({block:"nearest"})}
 let CL={p:[],g:[3,2],r:[0,0],run:false};
-function clr(){const b=$("cg");b.innerHTML="";for(let y=0;y<5;y++)for(let x=0;x<5;x++){const d=document.createElement("div");d.style.cssText="width:20%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);font-size:24px";d.textContent=(x===CL.r[0]&&y===CL.r[1])?"🤖":(x===CL.g[0]&&y===CL.g[1])?"🎯":"";b.appendChild(d)}$("cp").textContent=CL.p.length?CL.p.join(" "):"(add commands below)"}
+function clr(){const b=$("cg");b.innerHTML="";for(let y=0;y<5;y++)for(let x=0;x<5;x++){const d=document.createElement("div");d.style.cssText="width:20%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);font-size:24px";d.textContent=(x===CL.r[0]&&y===CL.r[1])?"🤖":(x===CL.g[0]&&y===CL.g[1])?"🎯":"";b.appendChild(d)}b.setAttribute("role","img");b.setAttribute("aria-label",`Grid 5 by 5. Robot at column ${CL.r[0]+1}, row ${CL.r[1]+1}. Target at column ${CL.g[0]+1}, row ${CL.g[1]+1}.`);$("cp").textContent=CL.p.length?CL.p.join(" "):"(add commands below)"}
 function clNew(){CL.r=[0,0];CL.p=[];do{CL.g=[rnd(0,4),rnd(0,4)]}while(CL.g[0]+CL.g[1]<3);clr();$("cm").textContent="Guide the robot to the target. Tip: ×3 repeats your last move, just like a loop."}
 const MV={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
 $("cbt").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(CL.run)return;const k=b.dataset.k;if(k==="C"){CL.p=[];CL.r=[0,0]}else if(k==="X"){const l=CL.p[CL.p.length-1];if(!l||l==="×3")return toast("Add a move first");CL.p.push("×3")}else CL.p.push(k);clr()});
@@ -330,6 +357,24 @@ function gloop(){if(!G.on)return;const c=$("gc"),x=c.getContext("2d"),gr=+$("gg"
 $("gc").onpointermove=e=>{const r=$("gc").getBoundingClientRect();G.px=(e.clientX-r.left)*320/r.width};
 $("gb").onclick=()=>{G.on=!G.on;$("gb").textContent=G.on?"⏸ Pause":"▶ Play";if(G.on)gloop()};
 hdr();renderPath();gym();fpl();vinfo();tab("path");
+
+function pauseGame(){if(G.on){G.on=false;$("gb").textContent="▶ Play";toast("Game paused")}}
+function tabHook(id){if(id!=="game")pauseGame()}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseGame()});
+$("tabs").addEventListener("keydown",e=>{const bs=[...$("tabs").children],i=bs.indexOf(document.activeElement);if(i<0)return;let j=-1;if(e.key==="ArrowRight")j=(i+1)%bs.length;else if(e.key==="ArrowLeft")j=(i-1+bs.length)%bs.length;else if(e.key==="Home")j=0;else if(e.key==="End")j=bs.length-1;if(j<0)return;e.preventDefault();bs[j].focus();bs[j].click()});
+$("gc").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"){G.px=Math.max(30,G.px-20);e.preventDefault()}else if(e.key==="ArrowRight"){G.px=Math.min(290,G.px+20);e.preventDefault()}});
+
+function exportJSON(){const {key,proxy,...o}=S;o.v=2;return JSON.stringify(o)}
+function importJSON(txt){try{const o=JSON.parse(txt);if(!o||typeof o!=="object"||Array.isArray(o))throw 0;if(o.v&&o.v>2)toast("This backup is from a newer version; some data may be ignored");delete o.key;delete o.proxy;S=migrate({...S,...o});save();toast("Imported. Reloading…");setTimeout(()=>location.reload(),700)}catch(e){toast("That backup isn’t valid")}}
+function dlJSON(name){try{const b=new Blob([exportJSON()],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name+"-progress.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}catch(e){toast("Download isn’t available here. Use Export and copy the text.")}}
+function fileImport(f){const fr=new FileReader();fr.onload=()=>importJSON(String(fr.result));if(f.files[0])fr.readAsText(f.files[0])}
+function backupUI(host,name){const h=document.createElement("h4");h.textContent="Backup & restore";h.style.margin="14px 0 4px";const ta=document.createElement("textarea");ta.setAttribute("aria-label","Backup data");ta.style.cssText="width:100%;min-height:80px";
+ const r=document.createElement("div");r.className="row";r.style.marginTop="6px";
+ const mk=(t,f)=>{const b=document.createElement("button");b.className="ghost";b.textContent=t;b.onclick=f;r.appendChild(b)};
+ mk("Export",()=>{ta.value=exportJSON();try{navigator.clipboard.writeText(ta.value)}catch(e){}toast("Backup text ready")});mk("Download file",()=>dlJSON(name));mk("Import text",()=>importJSON(ta.value));
+ const f=document.createElement("input");f.type="file";f.accept=".json,application/json";f.setAttribute("aria-label","Choose backup file");f.onchange=()=>fileImport(f);
+ const p=document.createElement("p");p.style.cssText="font-size:13px;color:var(--mut)";p.textContent="Backups never include API keys. Progress is versioned, so older backups still load after updates. Download works on your own site; here, use Export and copy the text.";host.append(h,ta,r,f,p)}
+backupUI(document.querySelector("#t_set .card"),"bolts-academy");
 </script>
 </body>
 </html>
